@@ -1,0 +1,190 @@
+{
+  "id": "hairdeck",
+  "name": "HairDeck",
+  "type": "model",
+  "version": "0.1.0",
+  "author": "DrHepa",
+  "description": "Generate stylized hair cards with per-card UVs and colors from a character image.",
+  "source": "https://github.com/DrHepa/modly-hairdeck-extension",
+  "generator_class": "HairDeckGenerator",
+  "nodes": [
+    {
+      "id": "image-to-hair",
+      "name": "HairDeck · Image to Hair",
+      "input": "image",
+      "output": "mesh",
+      "params_schema": [
+        {
+          "id": "seed",
+          "type": "int",
+          "label": "Seed",
+          "default": 0,
+          "min": -1,
+          "max": 2147483647,
+          "step": 1,
+          "tooltip": "Use -1 for a new random seed; the chosen seed is saved with the result."
+        },
+        {
+          "id": "steps",
+          "type": "int",
+          "label": "Sampling steps",
+          "default": 50,
+          "min": 1,
+          "max": 100,
+          "step": 1
+        },
+        {
+          "id": "guidance",
+          "type": "float",
+          "label": "Guidance strength",
+          "default": 2.0,
+          "min": 0.0,
+          "max": 10.0,
+          "step": 0.1
+        },
+        {
+          "id": "colors",
+          "type": "select",
+          "label": "Predict card colors",
+          "default": "true",
+          "options": [
+            {
+              "value": "true",
+              "label": "Enabled"
+            },
+            {
+              "value": "false",
+              "label": "Single hair color"
+            }
+          ]
+        },
+        {
+          "id": "chains",
+          "type": "select",
+          "label": "Generate spring-chain data",
+          "default": "true",
+          "options": [
+            {
+              "value": "true",
+              "label": "Enabled"
+            },
+            {
+              "value": "false",
+              "label": "Disabled"
+            }
+          ],
+          "tooltip": "Saves chain geometry and stiffness in JSON sidecars. The main GLB remains a static mesh."
+        },
+        {
+          "id": "include_head",
+          "type": "select",
+          "label": "Include reference head",
+          "default": "false",
+          "options": [
+            {
+              "value": "false",
+              "label": "Hair only"
+            },
+            {
+              "value": "true",
+              "label": "Hair and reference head"
+            }
+          ],
+          "tooltip": "Includes the canonical grey head used for alignment; it is not the character face."
+        }
+      ],
+      "model_sources": [
+        {
+          "id": "hairdeck",
+          "provider": "huggingface",
+          "repo_id": "hyz317/HairDeck",
+          "destination": ".",
+          "checks": [
+            "ckpt/image_model/model.safetensors",
+            "ckpt/card_vae/model.safetensors",
+            "ckpt/card_vae/stats.json",
+            "ckpt/card_vae/latent_stats_head.json",
+            "ckpt/color_model/model.safetensors",
+            "ckpt/chain_model/model.safetensors",
+            "data/token_stats_head.json",
+            "data/head_frame_train.npz",
+            "data/spring/chain_stats_head.json"
+          ],
+          "revision": "7d2e07c5b4b22fbffa2df58d20b242db035ed69c",
+          "include_prefixes": [
+            "ckpt/image_model/model.safetensors",
+            "ckpt/card_vae/model.safetensors",
+            "ckpt/card_vae/stats.json",
+            "ckpt/card_vae/latent_stats_head.json",
+            "ckpt/color_model/model.safetensors",
+            "ckpt/chain_model/model.safetensors",
+            "data/token_stats_head.json",
+            "data/head_frame_train.npz",
+            "data/spring/chain_stats_head.json",
+            "README.md",
+            "MANIFEST.json",
+            "config.json"
+          ]
+        },
+        {
+          "id": "sam3",
+          "provider": "huggingface",
+          "repo_id": "facebook/sam3",
+          "destination": "third_party/weights/sam3",
+          "checks": [
+            "sam3.pt"
+          ],
+          "revision": "3c879f39826c281e95690f02c7821c4de09afae7",
+          "include_prefixes": [
+            "sam3.pt",
+            "LICENSE",
+            "README.md"
+          ]
+        },
+        {
+          "id": "dinov3",
+          "provider": "huggingface",
+          "repo_id": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+          "destination": "third_party/weights/dinov3",
+          "checks": [
+            "model.safetensors"
+          ],
+          "revision": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
+          "include_prefixes": [
+            "model.safetensors",
+            "LICENSE.md",
+            "README.md"
+          ]
+        },
+        {
+          "id": "birefnet",
+          "provider": "huggingface",
+          "repo_id": "ZhengPeng7/BiRefNet-matting",
+          "destination": "third_party/weights/birefnet_matting",
+          "checks": [
+            "model.safetensors",
+            "birefnet.py",
+            "BiRefNet_config.py",
+            "config.json"
+          ],
+          "revision": "eccde0a8cbdce7ac5fecfeb06340fe7b949e85d9",
+          "include_prefixes": [
+            "model.safetensors",
+            "birefnet.py",
+            "BiRefNet_config.py",
+            "config.json",
+            "README.md"
+          ]
+        }
+      ],
+      "param_defaults": {
+        "seed": 0,
+        "steps": 50,
+        "guidance": 2.0,
+        "colors": "true",
+        "chains": "true",
+        "include_head": "false"
+      }
+    }
+  ]
+}
