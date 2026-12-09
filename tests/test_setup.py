@@ -1,4 +1,5 @@
 """Installer regressions that run without CUDA, weights or network access."""
+from contextlib import ExitStack
 import importlib.util
 import io
 import json
@@ -52,25 +53,70 @@ class InstallerTests(unittest.TestCase):
                                          ("linux", "x86_64", "cu128"),
                                          ("linux", "aarch64", "cu129")):
                 with self.subTest(version=version, platform=system, arch=arch):
-                    result = setup.select_lane(dict(cuda_version="12.9", gpu_sm=121), abi(system, arch, version))
+                    result = setup.select_lane(dict(cuda_version=128, gpu_sm=121), abi(system, arch, version))
                     self.assertEqual(result["cuda"], runtime)
                     self.assertEqual(result["torchvision"], "0.23.0" if arch == "aarch64" else "0.23.0+cu128")
 
     def test_cuda_encodings_and_rejected_lanes(self):
         for value in (128, "128", "12.8", 12.8, "cu128"):
             self.assertEqual(setup.normalize_cuda(value), 128)
-        for config in (dict(gpu_sm=75), dict(cuda_version=124), dict(accelerator="cpu"),
+        for config in (dict(gpu_sm=75), dict(accelerator="cpu"),
                        dict(torch_flavor="cpu"), dict(torch_index_url="https://download.pytorch.org/whl/cpu")):
             with self.subTest(config=config), self.assertRaises(RuntimeError):
                 setup.select_lane(config, abi())
         with self.assertRaises(RuntimeError):
-            setup.select_lane(dict(cuda_version=128), abi(machine="aarch64"))
+            setup.select_lane(dict(torch_index_url="https://download.pytorch.org/whl/cu128"), abi(machine="aarch64"))
         with self.assertRaises(RuntimeError):
             setup.select_lane({}, abi("win32", "arm64"))
         with self.assertRaises(RuntimeError):
             setup.select_lane({}, abi(version=(3, 13)))
         with self.assertRaises(RuntimeError):
             setup.select_lane({}, dict(abi(), debug=True))
+
+    def test_spark_driver_hint_does_not_limit_the_arm64_runtime(self):
+        for version in ((3, 11), (3, 12)):
+            for value in (128, "128", "12.8", 12.8, "cu128", 124, 129, 130, 0, None):
+                with self.subTest(version=version, cuda_hint=value):
+                    config = dict(accelerator="cuda", torch_flavor="cuda", gpu_sm=121, cuda_version=value)
+                    lane = setup.select_lane(config, abi("linux", "aarch64", version))
+                    self.assertEqual(lane["host_cuda_hint"], setup.normalize_cuda(value))
+                    self.assertEqual(lane["cuda"], "cu129")
+                    self.assertEqual(lane["index"], "https://download.pytorch.org/whl/cu129")
+                    self.assertEqual(lane["torch"], "2.8.0+cu129")
+                    self.assertEqual(lane["torchvision"], "0.23.0")
+
+    def test_spark_setup_still_requires_native_gpu_verification(self):
+        # Removing the coarse hint gate must not turn a real CUDA/kernel
+        # failure into a successful installation, even during Repair.
+        for failure in (None, RuntimeError("CUDA initialization failed")):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temporary, ExitStack() as stack:
+                ext = Path(temporary).resolve()
+                for name in ("manifest.json", "requirements.txt"):
+                    (ext / name).write_text("{}" if name.endswith(".json") else "", encoding="utf-8")
+                state = ext / ".setup-state.json"
+                state.write_text('{"previous": "success"}', encoding="utf-8")
+                python = Path(sys.executable).absolute()
+                config = dict(python_exe=str(python), ext_dir=str(ext), accelerator="cuda", torch_flavor="cuda",
+                              gpu_sm=121, cuda_version=128)
+                interpreter = abi("linux", "aarch64")
+                stack.enter_context(patch.object(setup, "probe", return_value=interpreter))
+                stack.enter_context(patch.object(setup, "ensure_venv", return_value=(python, None)))
+                stack.enter_context(patch.object(setup, "run"))
+                stack.enter_context(patch.object(setup, "install_stack", return_value=ext / "constraints.txt"))
+                stack.enter_context(patch.object(setup, "install_source"))
+                verifier = stack.enter_context(patch.object(setup, "verify_environment", side_effect=failure,
+                                                            return_value={"native_ops": "PASS"}))
+                if failure is None:
+                    setup.main([json.dumps(config)])
+                    record = json.loads(state.read_text(encoding="utf-8"))
+                    self.assertEqual(record["lane"]["host_cuda_hint"], 128)
+                    self.assertEqual(record["lane"]["cuda"], "cu129")
+                    self.assertEqual(record["verification"]["native_ops"], "PASS")
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "CUDA initialization failed"):
+                        setup.main([json.dumps(config)])
+                    self.assertFalse(state.exists())
+                verifier.assert_called_once_with(python, ext, backend="cuda", lane=setup.select_lane(config, interpreter))
 
     def test_mps_and_rocm_python_lanes_use_their_own_stack(self):
         for version in ((3, 11), (3, 12)):

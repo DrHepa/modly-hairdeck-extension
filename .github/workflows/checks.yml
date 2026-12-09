@@ -57,6 +57,7 @@ jobs:
             api/services/generators/base.py
             api/services/model_sources.py
             electron/main/setup-launcher.ts
+            electron/main/gpu-detect.ts
           sparse-checkout-cone-mode: false
       - name: Install platform packages for CPU contract checks
         shell: python

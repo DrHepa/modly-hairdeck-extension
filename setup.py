@@ -85,6 +85,7 @@ def parse_args(argv):
 
 
 def normalize_cuda(value):
+    """Normalize Modly's driver-derived hint, not an exact driver/runtime limit."""
     if value in (None, "", 0, "0"):
         return 0
     text = str(value).strip().lower().removeprefix("cu")
@@ -158,10 +159,12 @@ def select_lane(config, abi):
         cuda = requested.rsplit("/", 1)[-1]
         if arch == "arm64" and cuda != "cu129":
             raise RuntimeError("PyTorch 2.8 ARM64 CUDA wheels require the cu129 index.")
-    driver_cuda = normalize_cuda(config.get("cuda_version"))
-    if driver_cuda and driver_cuda < int(cuda[2:]):
-        raise RuntimeError(f"Update the NVIDIA driver: this installation requires CUDA {cuda[2:4]}.{cuda[4:]} capability.")
-    lane.update(cuda=cuda, index=requested or f"https://download.pytorch.org/whl/{cuda}", torch=f"2.8.0+{cuda}",
+    # Modly's driver table reports 128 for every NVIDIA driver major >= 570,
+    # including drivers that support newer runtimes. This is a coarse hint,
+    # not an upper bound. Real GPU/kernel checks in verify_environment() must
+    # pass before setup writes a success record.
+    lane.update(cuda=cuda, host_cuda_hint=normalize_cuda(config.get("cuda_version")),
+                index=requested or f"https://download.pytorch.org/whl/{cuda}", torch=f"2.8.0+{cuda}",
                 # The official ARM64 CUDA torchvision wheel has no +cu129 suffix.
                 torchvision="0.23.0" if arch == "arm64" else f"0.23.0+{cuda}",
                 triton_package="triton-windows" if system == "win32" else "triton",
@@ -465,6 +468,9 @@ def main(argv=None):
     abi = probe(base_python)
     lane = select_lane(config, abi)
     log(f"Installing {lane['platform']}/{lane['arch']}, Python {'.'.join(map(str, abi['version']))}, {lane['backend']}.")
+    if lane["backend"] == "cuda":
+        log(f"Modly CUDA hint={lane['host_cuda_hint'] or 'unknown'}; using {lane['cuda']} wheels. "
+            "Native GPU checks determine compatibility.")
     state = ext / ".setup-state.json"
     state.unlink(missing_ok=True)
     python, backup = ensure_venv(base_python, ext, abi)

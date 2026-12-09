@@ -2,7 +2,7 @@
   "id": "hairdeck",
   "name": "HairDeck",
   "type": "model",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": "DrHepa",
   "description": "Generate stylized hair cards with per-card UVs and colors from a character image.",
   "source": "https://github.com/DrHepa/modly-hairdeck-extension",

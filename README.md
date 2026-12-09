@@ -2,7 +2,7 @@
 
 Generate stylized 3D hair cards from a character image in Modly. This is a **model** extension: the Models UI owns every model download, and `setup.py` installs only the Python runtime and pinned source code.
 
-**Version:** 0.2.0. **Integration:** DrHepa. **Audited host:** Modly upstream 0.5.2 at [`2adc5fc`](https://github.com/lightningpixel/modly/commit/2adc5fce1be39d7b06dac5e606df5d43ea8334eb). The adapter uses the image-to-mesh lifecycle and multi-source weight contract already present in Modly 0.4.3. No host patch is required by the implementation.
+**Version:** 0.2.1. **Integration:** DrHepa. **Audited host:** Modly upstream 0.5.2 at [`2adc5fc`](https://github.com/lightningpixel/modly/commit/2adc5fce1be39d7b06dac5e606df5d43ea8334eb). The adapter uses the image-to-mesh lifecycle and multi-source weight contract already present in Modly 0.4.3. No host patch is required by the implementation.
 
 The extension provides NVIDIA CUDA, Apple Silicon MPS, and Linux AMD ROCm installation paths. CPU contract checks and package evidence are recorded separately from actual GPU inference and installation through a running Modly UI. See [VALIDATION.md](VALIDATION.md) for the exact results and outstanding hardware acceptance work.
 
@@ -39,6 +39,8 @@ Repository: [DrHepa/modly-hairdeck-extension](https://github.com/DrHepa/modly-ha
 4. Download the weights from the HairDeck entry.
 
 An extension update or **Repair** reruns dependency checks. Compatible virtual environments and pinned sources are reused. Changing between Python 3.11 and 3.12 recreates the extension environment; model files remain in Modly's model directory. Dependencies are not vendored into the repository or the source archive.
+
+To receive a code fix from GitHub, use **Install from GitHub** again with the same repository URL. The audited upstream host downloads the current repository and runs its new setup. **Repair alone reruns the already-installed code; it does not fetch the latest repository.**
 
 ## Model access and UI-managed downloads
 
@@ -80,6 +82,8 @@ Every row is an implemented installation path. The current [Actions results](htt
 ### NVIDIA CUDA
 
 NVIDIA GPUs need **Ampere or newer, native BF16, and compute capability 8.0+**. RTX 20-series GPUs such as RTX 2070 Super are not supported by this adapter. Use a sufficiently recent NVIDIA driver for the selected CUDA runtime; the driver-reported CUDA version is not treated as an installed CUDA toolkit.
+
+Modly's setup log can show `accelerator=cuda sm=121 cuda=128` on DGX Spark even with a newer driver: the audited host maps every NVIDIA driver major of 570 or higher to `128`. This is a coarse host hint, not an exact driver limit. From 0.2.1, setup records it as `host_cuda_hint`, selects the audited ARM64 `cu129` wheels, and determines compatibility through actual CUDA initialization, BF16/attention, and native torchvision operations before reporting success. This does not guarantee that every older driver can run the selected runtime.
 
 Torchvision's official ARM64 CUDA wheel is versioned `0.23.0` without a `+cu129` suffix; setup selects it from the CUDA index and verifies its native operations. Triton is pinned to 3.4.0 on Linux and `triton-windows` to 3.4.0.post21 on Windows. The installer uses native wheels rather than asking users to compile HairDeck kernels.
 
@@ -146,6 +150,7 @@ The official pipeline can continue after color/chain failures. This adapter inst
 | Missing or empty model files | Resume/retry the model download in Models. Setup and Repair intentionally do not fetch weights. |
 | Missing `sam3`, `triton`, `dinov3`, or source checkout | Run Repair. It obtains pinned sources and checks all required imports. |
 | Windows DLL load failure / WinError126 | Check the NVIDIA driver and install the Microsoft Visual C++ 2015–2022 Redistributable x64, then run Repair. |
+| `cuda=128` followed by `requires CUDA 12.9 capability` on Spark | This was a false rejection in versions through 0.2.0. Install from GitHub again with the same repository URL to receive 0.2.1 or later. Repair alone cannot update the old setup. The corrected installer checks the actual GPU; this log alone does not establish that the driver needs updating. |
 | CUDA unavailable, `torchvision::nms`, ROIAlign, or deformable convolution error | Update the NVIDIA driver and run Repair. Setup verifies all three operations on CUDA and fails on an incompatible Torch/torchvision pair. |
 | ROCm/HIP unavailable or native GPU operation fails | Confirm the AMD GPU/driver pairing, KFD/render-node permissions, and the reported `gfx` target. Run Repair with Modly's detected ROCm backend. Setup must pass the HIP kernel checks before use. |
 | MPS unavailable or BF16 check fails | Use macOS 14+ and native Apple Silicon Python. Confirm the OS exposes MPS and run Repair. Intel/Rosetta and CPU inference are not supported. |

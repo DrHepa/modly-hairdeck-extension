@@ -1,10 +1,19 @@
-# Validation report — HairDeck 0.2.0
+# Validation report — HairDeck 0.2.1
 
 Date: **2026-12-09**. This report separates executed checks from acceptance work requiring the user's GPU and running Modly installation.
 
 ## Result
 
 **CPU validation and hardware qualification are separate.** The original six-job Windows/Linux matrix passed at [`9524f0d`](https://github.com/DrHepa/modly-hairdeck-extension/actions/runs/48273056116). Version 0.2.0 adds Apple Silicon MPS and Linux AMD ROCm installation paths, with the checks described below. Full CUDA, MPS, or ROCm model inference and live Modly UI acceptance have not been run; these paths must not be presented as hardware-qualified.
+
+### 0.2.1: Spark installation regression
+
+The user reported `accelerator=cuda sm=121 cuda=128`, followed by the installer's CUDA 12.9 driver rejection. This was an incorrect comparison against the host's capped estimate, before GPU verification. The original host parser reproduces `128` for driver series 570, 575, and 580; the corrected installer accepts these payloads for both Python versions while preserving the ARM64 `cu129` packages.
+
+- The host-parser regression reproduces the failure with the previous setup and passes with 0.2.1. CI now fetches the pinned `gpu-detect.ts` as well as the actual setup launcher.
+- Setup tests cover the reported payload and supported hint encodings. A simulated native-GPU verification failure still propagates and removes any previous success record; successful verification records the host hint separately from the selected runtime.
+- The complete 59-test suite passes without skips in the local Python 3.11 and 3.12 CPU environments, using the pinned host and real HairDeck/SAM3 sources.
+- These are installer/contract regressions. Real CUDA execution and a complete installation on the user's Spark remain unverified here; the production installer must pass its GPU checks on that machine.
 
 ### Executed 0.1.0 baseline
 
