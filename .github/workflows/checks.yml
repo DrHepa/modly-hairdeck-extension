@@ -100,6 +100,20 @@ jobs:
               setup.install_source(root / 'vendor', name, backend='mps' if sys.platform == 'darwin' else None,
                                    python=sys.executable)
           print(json.dumps(setup.verify_environment(sys.executable, root, require_cuda=False)))
+      - name: Verify native MPS primitives when the runner exposes Metal
+        if: runner.os == 'macOS'
+        shell: python
+        run: |
+          import json, sys
+          from pathlib import Path
+          root = Path.cwd()
+          sys.path.insert(0, str(root))
+          import setup
+          import torch
+          if torch.backends.mps.is_available():
+              print(json.dumps(setup.verify_environment(sys.executable, root, backend='mps')))
+          else:
+              print('MPS native primitives: NOT RUN; this runner does not expose a Metal device.')
       - name: Validate manifest against the actual host parser
         shell: python
         run: |
