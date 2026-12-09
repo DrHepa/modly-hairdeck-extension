@@ -203,6 +203,22 @@ class LifecycleTests(unittest.TestCase):
         self.subject.unload()
         pipeline.residency.release.assert_called_once_with()
 
+    def test_real_loader_passes_the_selected_device_and_offload_to_upstream(self):
+        for backend, device, offload in (("cuda", "cuda", "auto"), ("rocm", "cuda", "auto"), ("mps", "mps", "off")):
+            with self.subTest(backend=backend):
+                pipeline = types.SimpleNamespace(color=object(), chain=object(),
+                    clear_image_cache=mock.Mock(), residency=types.SimpleNamespace(release=mock.Mock()))
+                constructor = mock.Mock(return_value=pipeline)
+                upstream = types.ModuleType("hairdeck.infer.image")
+                upstream.Pipeline = constructor
+                info = {"backend": backend, "device": device, "offload": offload}
+                with mock.patch.object(generator, "accelerator_info", return_value=info), mock.patch.dict(sys.modules, {"hairdeck.infer.image": upstream}):
+                    generator.HairDeckGenerator._load_pipeline(self.subject)
+                constructor.assert_called_once_with(device=device, offload=offload, colors=True, chains=True,
+                    out_root=str(self.subject.outputs_dir.resolve()))
+                self.assertIs(self.subject._model, pipeline)
+                self.subject.unload()
+
     def test_bad_image_or_parameters_do_not_load_models(self):
         for data, params in ((b"not an image", {}), (b"", {}), (self.image_bytes(), {"steps": 0})):
             with self.subTest(data_length=len(data), params=params), self.assertRaises(ValueError):

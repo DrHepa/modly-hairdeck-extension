@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import platform
 import secrets
 import struct
 import sys
@@ -23,6 +24,80 @@ DEFAULTS = {
     "chains": "true",
     "include_head": "false",
 }
+
+
+def accelerator_info(torch, expected=None, *, require_device=True) -> dict:
+    """Describe the installed backend; require a usable GPU for real inference.
+
+    ROCm deliberately uses torch.cuda APIs. Only NVIDIA is checked against an
+    NVIDIA compute capability. CPU is available solely for installation/CI
+    diagnostics and never selected as an inference fallback.
+    """
+    if expected not in (None, "cuda", "rocm", "mps", "cpu"):
+        raise ValueError(f"Unknown accelerator: {expected!r}")
+    hip = getattr(torch.version, "hip", None)
+    cuda = getattr(torch.version, "cuda", None)
+    if hip:
+        backend, device = "rocm", "cuda"
+    elif cuda:
+        backend, device = "cuda", "cuda"
+    elif sys.platform == "darwin" and torch.backends.mps.is_built():
+        backend, device = "mps", "mps"
+    else:
+        backend, device = "cpu", "cpu"
+    if expected is not None and backend != expected:
+        raise RuntimeError(
+            f"HairDeck expected the {expected} backend but this PyTorch build provides {backend}. "
+            "Run Repair in Modly > Models to install the matching runtime."
+        )
+    available = (torch.cuda.is_available() if device == "cuda" else
+                 torch.backends.mps.is_available() if device == "mps" else False)
+    if require_device:
+        if backend == "cpu":
+            raise RuntimeError(
+                "HairDeck requires NVIDIA CUDA, AMD ROCm on Linux x64, or Apple Silicon MPS. "
+                "CPU inference is not enabled. Run Repair in Modly > Models."
+            )
+        if backend == "rocm":
+            if sys.platform != "linux" or platform.machine().lower() not in ("x86_64", "amd64"):
+                raise RuntimeError("HairDeck's ROCm runtime requires Linux x64.")
+            if not available:
+                raise RuntimeError(
+                    "ROCm cannot access an AMD GPU. Check the ROCm-compatible amdgpu driver "
+                    "and access to /dev/kfd and /dev/dri, then run Repair."
+                )
+            if not torch.cuda.is_bf16_supported():
+                raise RuntimeError("HairDeck requires BF16 support on the selected AMD GPU.")
+        elif backend == "cuda":
+            if not available:
+                raise RuntimeError("CUDA initialization failed. Check the NVIDIA driver and run Repair.")
+            if torch.cuda.get_device_capability()[0] < 8 or not torch.cuda.is_bf16_supported():
+                raise RuntimeError(
+                    "HairDeck requires native BF16 on NVIDIA Ampere or newer (SM 80+). "
+                    "RTX 20-series GPUs are not supported."
+                )
+        elif backend == "mps":
+            if platform.machine().lower() not in ("arm64", "aarch64"):
+                raise RuntimeError("HairDeck's MPS runtime requires native Apple Silicon Python, not Intel/Rosetta.")
+            if not torch.backends.mps.is_macos_or_newer(14, 0):
+                raise RuntimeError("HairDeck requires macOS 14 or newer for BF16 on Apple MPS.")
+            if not available:
+                raise RuntimeError("Apple MPS is unavailable. Check the macOS version and run Repair with native ARM64 Python.")
+    gpu = torch.cuda.get_device_name(0) if available and device == "cuda" else "Apple MPS" if available else None
+    gfx = None
+    if backend == "rocm" and available:
+        raw = getattr(torch.cuda.get_device_properties(0), "gcnArchName", "")
+        gfx = raw.split(":", 1)[0].lower() or None
+    return {"backend": backend, "device": device, "offload": "auto" if device == "cuda" else "off",
+            "gpu": gpu, "gfx_target": gfx, "cuda_runtime": cuda, "rocm_runtime": hip}
+
+
+def release_accelerator_cache(torch) -> None:
+    """Release the active GPU allocator after a failed pipeline construction."""
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    elif torch.backends.mps.is_available():
+        torch.mps.empty_cache()
 
 
 class CancelPipeline(BaseException):
@@ -138,13 +213,21 @@ def prepare_sources() -> None:
         if loaded is not None and getattr(loaded, "__file__", None):
             if not Path(loaded.__file__).resolve().is_relative_to(vendor / name):
                 raise RuntimeError(f"A different {name} source is already loaded. Restart HairDeck's model worker.")
+    if sys.platform == "darwin":
+        # Use the pinned upstream shim before SAM 3's unconditional Triton
+        # imports. Its GPU kernels are never selected on the MPS path.
+        from hairdeck.prep.sam3_ground import _triton_stub
+        _triton_stub()
 
 
 @contextmanager
-def runtime_environment(model_dir: Path, outputs_dir: Path):
+def runtime_environment(model_dir: Path, outputs_dir: Path, *, device=None):
     """Every weight path stays under the UI-managed node directory."""
     root = Path(model_dir).resolve()
     cache = EXTENSION_DIR / ".cache"
+    device = device or ("mps" if sys.platform == "darwin" else "cuda")
+    if device not in ("cuda", "mps"):
+        raise ValueError("HairDeck inference requires the cuda (NVIDIA/AMD) or mps device.")
     values = {
         "HAIRDECK_ROOT": str(root),
         "HAIRDECK_DATA": str(root / "data"),
@@ -155,8 +238,8 @@ def runtime_environment(model_dir: Path, outputs_dir: Path):
         "HAIRDECK_RESULTS": str(Path(outputs_dir).resolve()),
         "HAIRDECK_SCRATCH": str(cache / "scratch"),
         "HAIRDECK_LOGS": str(cache / "logs"),
-        "HAIRDECK_DEVICE": "cuda",
-        "HAIRDECK_OFFLOAD": "auto",
+        "HAIRDECK_DEVICE": device,
+        "HAIRDECK_OFFLOAD": "off" if device == "mps" else "auto",
         "HAIRDECK_FAST": "0",
         "HAIRDECK_COMPILE": "0",
         "HAIRDECK_GRAPHS": "0",

@@ -15,12 +15,14 @@ from services.generators.base import BaseGenerator, GenerationCancelled
 
 from hairdeck_runtime import (
     CancelPipeline,
+    accelerator_info,
     finalize_metadata,
     missing_weights,
     observe_pipeline,
     parse_params,
     prepare_sources,
     require_weights,
+    release_accelerator_cache,
     runtime_environment,
     validate_glb,
 )
@@ -55,20 +57,11 @@ class HairDeckGenerator(BaseGenerator):
         # All heavy imports stay out of registry/module discovery.
         import torch
 
-        if not torch.cuda.is_available() or torch.version.hip is not None:
-            raise RuntimeError(
-                "This HairDeck extension requires an NVIDIA CUDA GPU. "
-                "Check the NVIDIA driver and run Repair for this extension."
-            )
-        if torch.cuda.get_device_capability()[0] < 8 or not torch.cuda.is_bf16_supported():
-            raise RuntimeError(
-                "HairDeck's released pipeline requires bfloat16 on an Ampere-or-newer NVIDIA GPU "
-                "(compute capability 8.0+). RTX 20-series GPUs are not supported by this adapter."
-            )
+        accelerator = accelerator_info(torch)
         try:
             from hairdeck.infer.image import Pipeline
 
-            pipeline = Pipeline(device="cuda", offload="auto", colors=True, chains=True,
+            pipeline = Pipeline(device=accelerator["device"], offload=accelerator["offload"], colors=True, chains=True,
                                 out_root=str(Path(self.outputs_dir).resolve()))
             problems = []
             if pipeline.color is None:
@@ -82,7 +75,10 @@ class HairDeckGenerator(BaseGenerator):
         except Exception:
             self._model = None
             gc.collect()
-            torch.cuda.empty_cache()
+            try:
+                release_accelerator_cache(torch)
+            except Exception as cleanup_error:
+                log.warning("HairDeck allocator cleanup: %s", cleanup_error)
             raise
 
     def generate(self, image_bytes: bytes, params: dict, progress_cb=None, cancel_event=None) -> Path:
@@ -143,7 +139,7 @@ class HairDeckGenerator(BaseGenerator):
                 raise
             except Exception:
                 # The host can reload after a failed stage; retain no half-loaded
-                # pipelines or potentially invalid CUDA state.
+                # pipelines or potentially invalid accelerator state.
                 self.unload()
                 raise
             finally:
@@ -194,7 +190,7 @@ class HairDeckGenerator(BaseGenerator):
                     pipeline.clear_image_cache()
                     pipeline.residency.release()
                 except Exception as exc:
-                    # State is already marked unloaded, even after a CUDA error.
+                    # State is already marked unloaded, even after a GPU error.
                     log.warning("HairDeck cleanup: %s", exc)
                 del pipeline
             super().unload()

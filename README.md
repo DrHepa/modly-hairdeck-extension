@@ -2,9 +2,9 @@
 
 Generate stylized 3D hair cards from a character image in Modly. This is a **model** extension: the Models UI owns every model download, and `setup.py` installs only the Python runtime and pinned source code.
 
-**Version:** 0.1.0. **Integration:** DrHepa. **Audited host:** Modly upstream 0.5.2 at [`2adc5fc`](https://github.com/lightningpixel/modly/commit/2adc5fce1be39d7b06dac5e606df5d43ea8334eb). The adapter uses the image-to-mesh lifecycle and multi-source weight contract already present in Modly 0.4.3. No host patch is required by the implementation.
+**Version:** 0.2.0. **Integration:** DrHepa. **Audited host:** Modly upstream 0.5.2 at [`2adc5fc`](https://github.com/lightningpixel/modly/commit/2adc5fce1be39d7b06dac5e606df5d43ea8334eb). The adapter uses the image-to-mesh lifecycle and multi-source weight contract already present in Modly 0.4.3. No host patch is required by the implementation.
 
-The implementation has CPU-level validation; GPU inference and installation through a running Modly UI still require acceptance testing. See [VALIDATION.md](VALIDATION.md) for the exact results and limits. A prepared CUDA installation lane is not the same as a tested hardware configuration.
+The extension provides NVIDIA CUDA, Apple Silicon MPS, and Linux AMD ROCm installation paths. CPU contract checks and package evidence are recorded separately from actual GPU inference and installation through a running Modly UI. See [VALIDATION.md](VALIDATION.md) for the exact results and outstanding hardware acceptance work.
 
 ## Outputs
 
@@ -63,24 +63,51 @@ There is no extension-specific login, hidden `snapshot_download`, first-run mode
 
 ## Requirements and compatibility
 
-The release targets **64-bit CPython 3.11 and 3.12**, with an NVIDIA **Ampere or newer GPU, native BF16, and compute capability 8.0+**. This follows the released HairDeck pipeline. RTX 20-series GPUs such as RTX 2070 Super are not supported by this adapter.
+The release targets **64-bit CPython 3.11 and 3.12**. Setup reads Modly's detected accelerator, probes the actual interpreter ABI, installs a matching pinned stack in the extension's own `venv`, and checks the selected device before recording successful setup.
 
 Windows also requires the **Microsoft Visual C++ 2015–2022 Redistributable (x64)** used by native libraries/Triton, as documented in [HairDeck's Windows prerequisites](https://github.com/hyz317/HairDeck/blob/2f954d5cc13185709af45dfa0940d4b9310b838c/docs/windows.md). If a native import reports a missing runtime DLL, install that redistributable and run Repair. A full Visual Studio compiler installation is not needed for this wheel-based path.
 
-| System | Python | Torch / torchvision | CUDA wheel index | Validation status |
+| System | Python | Backend | Torch / torchvision | Package source |
 | --- | --- | --- | --- | --- |
-| Windows x64 | 3.11 | 2.8.0 / 0.23.0 | cu128 | Installation lane implemented; GPU/UI run pending |
-| Windows x64 | 3.12 | 2.8.0 / 0.23.0 | cu128 | Installation lane implemented; GPU/UI run pending |
-| Linux x64 | 3.11 | 2.8.0 / 0.23.0 | cu128 | CPU dependencies/imports/ops tested; CUDA/UI run pending |
-| Linux x64 | 3.12 | 2.8.0 / 0.23.0 | cu128 | CPU dependencies/imports/ops tested; CUDA/UI run pending |
-| Linux ARM64 / DGX Spark GB10 | 3.11 | 2.8.0 / 0.23.0 | cu129 | ARM CUDA wheel availability inspected; hardware run pending |
-| Linux ARM64 / DGX Spark GB10 | 3.12 | 2.8.0 / 0.23.0 | cu129 | ARM CUDA wheel availability inspected; hardware run pending |
+| Windows x64 | 3.11, 3.12 | NVIDIA CUDA | 2.8.0 / 0.23.0 | Official cu128 index |
+| Linux x64 | 3.11, 3.12 | NVIDIA CUDA | 2.8.0 / 0.23.0 | Official cu128 index |
+| Linux ARM64 / DGX Spark GB10 | 3.11, 3.12 | NVIDIA CUDA | 2.8.0 / 0.23.0 | Official cu129 index |
+| macOS 14+ Apple Silicon ARM64 | 3.11, 3.12 | Apple MPS | 2.8.0 / 0.23.0 | Native macOS wheels from PyPI |
+| Linux x64 | 3.11, 3.12 | AMD ROCm | 2.11.0+rocm7.2 / 0.26.0+rocm7.2 | Official rocm7.2 index |
 
-Torchvision's official ARM64 CUDA wheel is versioned `0.23.0` without a `+cu129` suffix; setup selects it from the CUDA index and verifies the native CUDA operations. Setup does not mistake an x64 wheel for an ARM64 build. Triton is pinned for the matching Torch version, with `triton-windows` on Windows. The installer uses native wheels rather than asking users to compile HairDeck kernels.
+Every row is an implemented installation path. The current [Actions results](https://github.com/DrHepa/modly-hairdeck-extension/actions) show its CPU contract coverage; real GPU inference and live UI acceptance remain separate checks.
 
-Use a sufficiently recent NVIDIA driver for the selected CUDA runtime. The driver-reported CUDA version is not treated as an installed CUDA toolkit. An unsupported accelerator or ABI fails clearly instead of falling back to CPU or another stack. ROCm, macOS/MPS, Windows ARM64, and CPU inference are not supported by this adapter version.
+### NVIDIA CUDA
 
-**Memory:** automatic model offload is enabled on both Windows and Linux. It can transfer preprocessing/generation model groups between CPU and GPU when memory is limited. Upstream documents an 8 GB RTX 3070 Ti run with offload; 12 GB is a more comfortable starting point, not a guarantee for every image/workload. The extension's GPU memory use has not been measured here. DGX Spark uses its unified memory under the same runtime policy; no timing claim is made for it.
+NVIDIA GPUs need **Ampere or newer, native BF16, and compute capability 8.0+**. RTX 20-series GPUs such as RTX 2070 Super are not supported by this adapter. Use a sufficiently recent NVIDIA driver for the selected CUDA runtime; the driver-reported CUDA version is not treated as an installed CUDA toolkit.
+
+Torchvision's official ARM64 CUDA wheel is versioned `0.23.0` without a `+cu129` suffix; setup selects it from the CUDA index and verifies its native operations. Triton is pinned to 3.4.0 on Linux and `triton-windows` to 3.4.0.post21 on Windows. The installer uses native wheels rather than asking users to compile HairDeck kernels.
+
+### Apple Silicon / MPS
+
+Use native ARM64 Python on **macOS 14 or newer**, with an available MPS device and working BF16 operations. Intel Macs and Python running under Rosetta are outside this installation path. Modly reports MPS with `torch_flavor=cpu`; setup handles that as the native macOS wheel selection, not as CPU inference.
+
+During setup, the extension applies HairDeck's pinned [SAM 3 MPS compatibility patch](https://github.com/hyz317/HairDeck/blob/2f954d5cc13185709af45dfa0940d4b9310b838c/scripts/setup/patch_sam3_mps.py) to the staged SAM 3 source and runs the script's verification. The patch adapts CUDA assumptions and unsupported MPS operations in five source files. Repair verifies the patch identity and the resulting file hashes. This step edits source only; it does not fetch models.
+
+MPS uses HairDeck's bundled Triton import shim and does not install a CUDA/ROCm Triton package. Modly enables PyTorch's MPS-to-CPU fallback for its worker by default; the extension's setup checks native MPS operations with that fallback disabled so an unavailable Metal operation cannot pass as a GPU check. **Model offload is disabled on MPS** because upstream's offload decision uses CUDA memory APIs. Model groups therefore stay resident, and the extension's peak unified-memory requirement has not been measured. See the [upstream macOS notes](https://github.com/hyz317/HairDeck/blob/2f954d5cc13185709af45dfa0940d4b9310b838c/docs/macos.md).
+
+### AMD ROCm on Linux
+
+Use Linux x64 with **glibc 2.28 or newer**, a supported AMD GPU, a working amdgpu/KFD driver, and permission to access `/dev/kfd` and the relevant `/dev/dri` devices. System GPU drivers and device permissions must already be configured. Setup installs Torch **2.11.0+rocm7.2**, torchvision **0.26.0+rocm7.2**, and **triton-rocm 3.6.0** from the official ROCm package source; it verifies HIP, native BF16, the GPU target, NMS, ROIAlign, and deformable convolution before reporting success.
+
+The [PyTorch 2.11 ROCm build configuration](https://github.com/pytorch/pytorch/blob/v2.11.0/.ci/docker/manywheel/build.sh) includes `gfx1151` (Strix Halo / Radeon 8060S). That establishes build-target coverage, not a measured HairDeck inference result on that GPU. Other GPUs also need support in the installed ROCm stack and must pass the device checks.
+
+HairDeck's [upstream ROCm example](https://github.com/hyz317/HairDeck/blob/2f954d5cc13185709af45dfa0940d4b9310b838c/docs/rocm.md) uses a separate, target-specific Docker environment with a development Torch build and rebuilt torchvision. This extension uses stable official wheels in Modly's native extension environment. It does not import the Docker environment or claim that upstream's benchmark results qualify this different stack. Blender and Mesa rebuilds from that example are not needed by this image-to-GLB node.
+
+The ROCm Torch wheel alone is approximately **6.2 GB to download and 14.2 GB uncompressed**, before torchvision, Triton, the remaining dependencies, and model files. Allow space for both pip's download cache and the installed environment. The exact complete runtime footprint depends on the selected Python and packages.
+
+Torch and Triton requirements are selected per backend and constrained during installation. In particular, ROCm uses its own `triton-rocm` provider instead of the CUDA `triton` package. The installer also preserves its exact Torch pair when invoked through Modly's compatibility launcher.
+
+### Memory and excluded platforms
+
+macOS Intel, Windows ARM64, Windows AMD/ROCm, Linux ARM64 ROCm, and CPU inference are not supported. An unsupported accelerator or ABI produces an actionable error.
+
+Automatic model offload is enabled on CUDA and ROCm. It can transfer preprocessing/generation model groups between CPU and GPU when memory is limited. Upstream documents an 8 GB RTX 3070 Ti run with offload; 12 GB is a more comfortable NVIDIA starting point, not a guarantee for every image/workload. The extension's peak GPU memory use has not been measured here. DGX Spark uses its unified memory under the same runtime policy; MPS keeps model offload disabled as explained above. No cross-device timing claim is made.
 
 Compilation and the fast sampler are disabled by default. This preserves the released sampler path and avoids the Triton compilation failure reported upstream for GB10. No xFormers or FlashAttention build is needed for this pipeline.
 
@@ -120,8 +147,12 @@ The official pipeline can continue after color/chain failures. This adapter inst
 | Missing `sam3`, `triton`, `dinov3`, or source checkout | Run Repair. It obtains pinned sources and checks all required imports. |
 | Windows DLL load failure / WinError126 | Check the NVIDIA driver and install the Microsoft Visual C++ 2015–2022 Redistributable x64, then run Repair. |
 | CUDA unavailable, `torchvision::nms`, ROIAlign, or deformable convolution error | Update the NVIDIA driver and run Repair. Setup verifies all three operations on CUDA and fails on an incompatible Torch/torchvision pair. |
-| Unsupported BF16 / pre-Ampere GPU | Use an Ampere-or-newer CUDA GPU. Installing a different driver does not add native BF16 capability to a Turing GPU. |
+| ROCm/HIP unavailable or native GPU operation fails | Confirm the AMD GPU/driver pairing, KFD/render-node permissions, and the reported `gfx` target. Run Repair with Modly's detected ROCm backend. Setup must pass the HIP kernel checks before use. |
+| MPS unavailable or BF16 check fails | Use macOS 14+ and native Apple Silicon Python. Confirm the OS exposes MPS and run Repair. Intel/Rosetta and CPU inference are not supported. |
+| SAM 3 MPS patch missing or altered | Run Repair to restore the pinned source, apply the upstream patch, and verify its recorded hashes. |
+| Unsupported BF16 / pre-Ampere NVIDIA GPU | Use an Ampere-or-newer CUDA GPU. Installing a different driver does not add native BF16 capability to a Turing GPU. |
 | CUDA out of memory | Close other GPU workloads, use one image/run, and confirm the log reports automatic offload. Offload reduces simultaneous residency, but cannot make every image fit every GPU. |
+| MPS out of memory | Close other memory-heavy applications and use a machine with sufficient unified memory. MPS model offload is disabled; the CUDA/ROCm offload policy is not a supported MPS workaround. |
 | No hair/face crop | Use an image with a clearly visible head and hairstyle. The input must be suitable for HairDeck's character-image preprocessing. |
 | No usable hair cards | Try a different seed or image. |
 | Color or chain model error | Check model download completeness and the log. This is reported as an error rather than silently returning a degraded result. |
@@ -131,7 +162,7 @@ The official pipeline can continue after color/chain failures. This adapter inst
 
 Use `python -m unittest discover -s tests -v` for adapter/setup tests. Heavy weights are not needed. Real exporter checks use the pinned HairDeck source under `vendor/hairdeck`; a configured environment and optional external host source allow additional contract checks. [VALIDATION.md](VALIDATION.md) documents reproducible commands and GPU acceptance steps.
 
-The repository contains no weights, CUDA libraries, Blender distribution, or virtual environment. `vendor/` and `venv/` are populated only by setup and are ignored by Git. Setup records its selected ABI, wheel lane, source revisions, and successful import/native-operation checks in `.setup-state.json` after completion.
+The repository contains no weights, GPU libraries, Blender distribution, or virtual environment. `vendor/` and `venv/` are populated only by setup and are ignored by Git. Setup records its selected ABI, backend, wheel lane, source revisions, and successful import/native-operation checks in `.setup-state.json` after completion.
 
 ## Credits
 

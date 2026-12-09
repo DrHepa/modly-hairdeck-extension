@@ -36,16 +36,18 @@ def main():
         )
         import torch
         import torchvision
+        from hairdeck_runtime import accelerator_info
 
+        accelerator = accelerator_info(torch)
         report = {
             "status": "PASS",
             "test": "single real inference with colors and chains",
             "environment": {
                 "platform": platform.platform(), "architecture": platform.machine(),
                 "python": platform.python_version(), "torch": torch.__version__,
-                "torchvision": torchvision.__version__, "cuda_runtime": torch.version.cuda,
-                "gpu": torch.cuda.get_device_name(),
-                "compute_capability": list(torch.cuda.get_device_capability()),
+                "torchvision": torchvision.__version__, **accelerator,
+                "compute_capability": (list(torch.cuda.get_device_capability())
+                                       if accelerator["backend"] == "cuda" else None),
             },
             "artifact": str(result),
             "parameters": {"seed": args.seed, "steps": args.steps, "guidance": 2.0,

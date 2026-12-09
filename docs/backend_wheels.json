@@ -1,0 +1,192 @@
+{
+  "checked_on": "2026-12-09",
+  "scope": "Package availability, metadata, source build targets and static native binary inspection. These checks do not execute HIP/MPS kernels or neural inference.",
+  "rocm": {
+    "platform": "Linux x86_64; glibc >= 2.28",
+    "index": "https://download.pytorch.org/whl/rocm7.2",
+    "python_versions": [
+      "3.11",
+      "3.12"
+    ],
+    "stack": {
+      "torch": "2.11.0+rocm7.2",
+      "torchvision": "0.26.0+rocm7.2",
+      "triton-rocm": "3.6.0"
+    },
+    "torch_metadata_evidence": "torch-2.11.0+rocm7.2 cp311 wheel METADATA requires triton-rocm==3.6.0 on Linux. Read using byte ranges; the complete 6.22 GB torch wheel was not downloaded.",
+    "torch_cp311_size": {
+      "download_bytes": 6221270318,
+      "uncompressed_zip_entries_bytes": 14178503488
+    },
+    "wheels": [
+      {
+        "package": "torch",
+        "version": "2.11.0+rocm7.2",
+        "python": "cp311",
+        "filename": "torch-2.11.0+rocm7.2-cp311-cp311-manylinux_2_28_x86_64.whl",
+        "url": "https://download.pytorch.org/whl/rocm7.2/torch-2.11.0%2Brocm7.2-cp311-cp311-manylinux_2_28_x86_64.whl",
+        "sha256": "e86e64dc070eebe40bd7d7d397b418f3e16a528ed91495efcfbbe430ba3bb45d",
+        "sha256_basis": "published PyTorch index"
+      },
+      {
+        "package": "torch",
+        "version": "2.11.0+rocm7.2",
+        "python": "cp312",
+        "filename": "torch-2.11.0+rocm7.2-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "url": "https://download.pytorch.org/whl/rocm7.2/torch-2.11.0%2Brocm7.2-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "sha256": "8f02a36213288ab5921e277e13f5954cc62afe7cfa899b79d739d4ef2be6510b",
+        "sha256_basis": "published PyTorch index"
+      },
+      {
+        "package": "torchvision",
+        "version": "0.26.0+rocm7.2",
+        "python": "cp311",
+        "filename": "torchvision-0.26.0+rocm7.2-cp311-cp311-manylinux_2_28_x86_64.whl",
+        "url": "https://download.pytorch.org/whl/rocm7.2/torchvision-0.26.0%2Brocm7.2-cp311-cp311-manylinux_2_28_x86_64.whl",
+        "sha256": "2104e5a357e32bd9260a32149af8ba0a5873dc579d6fe86b23b704c03111c277",
+        "sha256_basis": "downloaded wheel matches published PyTorch index",
+        "download_bytes": 3534478
+      },
+      {
+        "package": "torchvision",
+        "version": "0.26.0+rocm7.2",
+        "python": "cp312",
+        "filename": "torchvision-0.26.0+rocm7.2-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "url": "https://download.pytorch.org/whl/rocm7.2/torchvision-0.26.0%2Brocm7.2-cp312-cp312-manylinux_2_28_x86_64.whl",
+        "sha256": "2d766e7b69bfaf2fc29471ed95727fd19fa7aa88124fcf1f1808fd03bf86f226",
+        "sha256_basis": "downloaded wheel matches published PyTorch index",
+        "download_bytes": 3536322
+      },
+      {
+        "package": "triton-rocm",
+        "version": "3.6.0",
+        "python": "cp311",
+        "filename": "triton_rocm-3.6.0-cp311-cp311-linux_x86_64.whl",
+        "url": "https://download.pytorch.org/whl/triton_rocm-3.6.0-cp311-cp311-linux_x86_64.whl",
+        "sha256": "3286c59eb97e65ab705e207689b6a47807cb73a27ce53e9e774e46bab01318fe",
+        "sha256_basis": "SHA256 computed while streaming the complete official wheel",
+        "download_bytes": 302424816
+      },
+      {
+        "package": "triton-rocm",
+        "version": "3.6.0",
+        "python": "cp312",
+        "filename": "triton_rocm-3.6.0-cp312-cp312-linux_x86_64.whl",
+        "url": "https://download.pytorch.org/whl/triton_rocm-3.6.0-cp312-cp312-linux_x86_64.whl",
+        "sha256": "cff15082784c7056b0af9347770e034ab0a8ccbce0642723ddc8c8de1bd6af3f",
+        "sha256_basis": "SHA256 computed while streaming the complete official wheel",
+        "download_bytes": 302480643
+      }
+    ],
+    "torchvision_native_binary": {
+      "member": "torchvision/_C.so",
+      "inspection": "Both cp311 and cp312 downloaded wheels contain the listed HIP kernel initializer symbols, HIP library dependencies and gfx targets.",
+      "hip_kernel_initializers": [
+        "_GLOBAL__sub_I_deform_conv2d_kernel.hip",
+        "_GLOBAL__sub_I_nms_kernel.hip",
+        "_GLOBAL__sub_I_roi_align_kernel.hip"
+      ],
+      "hip_libraries": [
+        "libamdhip64.so.7",
+        "libc10_hip.so",
+        "libtorch_hip.so"
+      ],
+      "architectures": [
+        "gfx1030",
+        "gfx1100",
+        "gfx1101",
+        "gfx1102",
+        "gfx1150",
+        "gfx1151",
+        "gfx1200",
+        "gfx1201",
+        "gfx900",
+        "gfx906",
+        "gfx908",
+        "gfx90a",
+        "gfx942",
+        "gfx950"
+      ],
+      "library_sha256": {
+        "cp311": "47d895315a3cb8c428a3a4ee6b2bec0454d10e3c33a86b2fe8c01ef8ebcfdcb7",
+        "cp312": "d28d6c540207d819930311025892f7ef9965dc731373553a9c43c092be12536a"
+      },
+      "gpu_execution": "NOT RUN. Setup verifies native BF16 SDPA, NMS, ROI Align and deformable convolution on the actual device."
+    },
+    "sources": [
+      "https://pytorch.org/get-started/previous-versions/",
+      "https://github.com/pytorch/pytorch/blob/v2.11.0/.ci/docker/manywheel/build.sh",
+      "https://docs.pytorch.org/docs/2.11/notes/hip.html",
+      "https://github.com/hyz317/HairDeck/blob/2f954d5cc13185709af45dfa0940d4b9310b838c/docs/rocm.md"
+    ]
+  },
+  "mps": {
+    "platform": "Apple Silicon macOS 14 or newer; Python 3.11/3.12",
+    "index": "https://pypi.org/simple",
+    "stack": {
+      "torch": "2.8.0",
+      "torchvision": "0.23.0",
+      "triton": "No native Triton package; use the pinned HairDeck import shim"
+    },
+    "wheels": [
+      {
+        "package": "torch",
+        "version": "2.8.0",
+        "python": "cp311",
+        "filename": "torch-2.8.0-cp311-none-macosx_11_0_arm64.whl",
+        "url": "https://files.pythonhosted.org/packages/a4/5e/05a5c46085d9b97e928f3f037081d3d2b87fb4b4195030fc099aaec5effc/torch-2.8.0-cp311-none-macosx_11_0_arm64.whl",
+        "sha256": "5ae0524688fb6707c57a530c2325e13bb0090b745ba7b4a2cd6a3ce262572916",
+        "sha256_basis": "published PyPI JSON",
+        "download_bytes": 73621174
+      },
+      {
+        "package": "torch",
+        "version": "2.8.0",
+        "python": "cp312",
+        "filename": "torch-2.8.0-cp312-none-macosx_11_0_arm64.whl",
+        "url": "https://files.pythonhosted.org/packages/be/66/5c9a321b325aaecb92d4d1855421e3a055abd77903b7dab6575ca07796db/torch-2.8.0-cp312-none-macosx_11_0_arm64.whl",
+        "sha256": "619c2869db3ada2c0105487ba21b5008defcc472d23f8b80ed91ac4a380283b0",
+        "sha256_basis": "published PyPI JSON",
+        "download_bytes": 73630478
+      },
+      {
+        "package": "torchvision",
+        "version": "0.23.0",
+        "python": "cp311",
+        "filename": "torchvision-0.23.0-cp311-cp311-macosx_11_0_arm64.whl",
+        "url": "https://files.pythonhosted.org/packages/f0/d7/15d3d7bd8d0239211b21673d1bac7bc345a4ad904a8e25bb3fd8a9cf1fbc/torchvision-0.23.0-cp311-cp311-macosx_11_0_arm64.whl",
+        "sha256": "49aa20e21f0c2bd458c71d7b449776cbd5f16693dd5807195a820612b8a229b7",
+        "sha256_basis": "published PyPI JSON",
+        "download_bytes": 1856884
+      },
+      {
+        "package": "torchvision",
+        "version": "0.23.0",
+        "python": "cp312",
+        "filename": "torchvision-0.23.0-cp312-cp312-macosx_11_0_arm64.whl",
+        "url": "https://files.pythonhosted.org/packages/df/1d/0ea0b34bde92a86d42620f29baa6dcbb5c2fc85990316df5cb8f7abb8ea2/torchvision-0.23.0-cp312-cp312-macosx_11_0_arm64.whl",
+        "sha256": "e0e2c04a91403e8dd3af9756c6a024a1d9c0ed9c0d592a8314ded8f4fe30d440",
+        "sha256_basis": "published PyPI JSON",
+        "download_bytes": 1856885
+      }
+    ],
+    "minimum_os_note": "Wheel tags permit macOS 11, but HairDeck uses BF16 and PyTorch 2.8 requires macOS 14+ for MPS BF16.",
+    "native_ops_source_evidence": {
+      "source_version": "pytorch/vision v0.23.0",
+      "directory": "torchvision/csrc/ops/mps",
+      "files": [
+        "nms_kernel.mm",
+        "roi_align_kernel.mm",
+        "deform_conv2d_kernel.mm"
+      ],
+      "inspection": "Source code inspection only; native MPS execution and learned inference NOT RUN during local preparation."
+    },
+    "sources": [
+      "https://pypi.org/pypi/torch/2.8.0/json",
+      "https://pypi.org/pypi/torchvision/0.23.0/json",
+      "https://github.com/pytorch/pytorch/blob/v2.8.0/aten/src/ATen/native/mps/OperationUtils.h",
+      "https://github.com/pytorch/vision/tree/v0.23.0/torchvision/csrc/ops/mps",
+      "https://github.com/hyz317/HairDeck/blob/2f954d5cc13185709af45dfa0940d4b9310b838c/docs/macos.md"
+    ]
+  }
+}
