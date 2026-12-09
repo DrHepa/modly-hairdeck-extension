@@ -24,10 +24,13 @@ def abi(system="linux", machine="x86_64", version=(3, 11)):
 
 
 def zip_bytes(files):
+    """Preserve literal member names, including invalid fixture names on Windows."""
     result = io.BytesIO()
     with zipfile.ZipFile(result, "w") as archive:
         for path, content in files.items():
-            archive.writestr(path, content)
+            info = zipfile.ZipInfo(path)
+            info.filename = path  # ZipInfo otherwise normalizes Windows separators.
+            archive.writestr(info, content)
     return result.getvalue()
 
 
@@ -91,8 +94,11 @@ class InstallerTests(unittest.TestCase):
             for filename in ("src/../../outside.py", "/src/file.py", "src/C:/file.py", "src/../file.py", "src\\file.py"):
                 archive = root / "bad.zip"
                 archive.write_bytes(zip_bytes({filename: "bad"}))
-                with self.subTest(filename=filename), self.assertRaises(ValueError):
-                    setup.extract_source(archive, root / "target", "src")
+                with self.subTest(filename=filename):
+                    with zipfile.ZipFile(archive) as source:
+                        self.assertEqual(source.infolist()[0].orig_filename, filename)
+                    with self.assertRaises(ValueError):
+                        setup.extract_source(archive, root / "target", "src")
             archive = root / "link.zip"
             with zipfile.ZipFile(archive, "w") as stream:
                 info = zipfile.ZipInfo("src/link")

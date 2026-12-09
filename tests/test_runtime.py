@@ -120,8 +120,8 @@ class EnvironmentTests(unittest.TestCase):
             with mock.patch.dict(os.environ, old):
                 with self.assertRaisesRegex(RuntimeError, "test failure"):
                     with runtime.runtime_environment(base / "models", base / "outputs"):
-                        self.assertEqual(os.environ["HAIRDECK_WEIGHTS"], str(base / "models/third_party/weights"))
-                        self.assertEqual(os.environ["HAIRDECK_RESULTS"], str(base / "outputs"))
+                        self.assertEqual(os.environ["HAIRDECK_WEIGHTS"], str((base / "models/third_party/weights").resolve()))
+                        self.assertEqual(os.environ["HAIRDECK_RESULTS"], str((base / "outputs").resolve()))
                         self.assertEqual(os.environ["HF_HUB_OFFLINE"], "1")
                         self.assertEqual(os.environ["TRANSFORMERS_OFFLINE"], "1")
                         self.assertEqual(os.environ["HAIRDECK_FAST"], "0")
@@ -135,9 +135,9 @@ class EnvironmentTests(unittest.TestCase):
             base = Path(directory)
             with runtime.runtime_environment(base / "m1", base / "o1"):
                 with runtime.runtime_environment(base / "m2", base / "o2"):
-                    self.assertEqual(os.environ["HAIRDECK_ROOT"], str(base / "m2"))
-                    self.assertEqual(os.environ["HAIRDECK_RESULTS"], str(base / "o2"))
-                self.assertEqual(os.environ["HAIRDECK_RESULTS"], str(base / "o1"))
+                    self.assertEqual(os.environ["HAIRDECK_ROOT"], str((base / "m2").resolve()))
+                    self.assertEqual(os.environ["HAIRDECK_RESULTS"], str((base / "o2").resolve()))
+                self.assertEqual(os.environ["HAIRDECK_RESULTS"], str((base / "o1").resolve()))
         self.assertEqual(os.environ.get("HAIRDECK_RESULTS"), before)
 
 

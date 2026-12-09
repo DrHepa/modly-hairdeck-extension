@@ -294,10 +294,10 @@ class LifecycleTests(unittest.TestCase):
         self.subject.outputs_dir = self.base / "new workspace" / "outputs"
         second = self.subject.generate(self.image_bytes(), {"include_head": "true"})
         self.assertTrue(first.is_file())
-        self.assertTrue(second.is_relative_to(self.subject.outputs_dir))
+        self.assertTrue(second.is_relative_to(self.subject.outputs_dir.resolve()))
         self.assertEqual(second.read_bytes(), b"fixture:glb")
         self.assertEqual(len(self.pipelines), 1)
-        self.assertEqual(self.pipelines[0].calls[-1]["environment_output"], str(self.subject.outputs_dir))
+        self.assertEqual(self.pipelines[0].calls[-1]["environment_output"], str(self.subject.outputs_dir.resolve()))
 
     def test_invalid_export_does_not_commit_output(self):
         self.validate_call.side_effect = RuntimeError("invalid exported geometry")

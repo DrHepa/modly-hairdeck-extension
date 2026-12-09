@@ -195,9 +195,12 @@ def extract_source(archive, target, prefix):
         for item in members:
             name = item.filename.rstrip("/")
             parts = name.split("/")
-            if (not name or "\\" in name or any(part in ("", ".", "..") or ":" in part for part in parts)
+            # ZipInfo normalizes Windows separators before exposing filename.
+            # Reject altered names so validation uses the original archive name.
+            if (item.orig_filename != item.filename or not name or "\\" in name
+                    or any(part in ("", ".", "..") or ":" in part for part in parts)
                     or parts[0] != prefix or stat.S_ISLNK(item.external_attr >> 16)):
-                raise ValueError(f"Invalid source archive member: {item.filename!r}")
+                raise ValueError(f"Invalid source archive member: {item.orig_filename!r}")
             if len(parts) == 1:
                 continue
             destination = target.joinpath(*PurePosixPath(*parts[1:]).parts)
